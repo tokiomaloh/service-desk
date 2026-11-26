@@ -101,8 +101,10 @@ def change_status(
     # Исполнитель/администратор управляет заявками; заявитель может подтвердить закрытие.
     if current_user.role_id in (ADMIN_ROLE_ID, AGENT_ROLE_ID):
         pass
-    elif ticket.creator_id == current_user.id and data.status_id == 5:
-        pass
+    elif ticket.creator_id == current_user.id:
+        target_status = db.query(__import__("app.models.status", fromlist=["Status"]).Status).filter_by(id=data.status_id).first()
+        if target_status is None or target_status.name != "CLOSED":
+            raise HTTPException(status_code=403, detail="Заявитель может только подтвердить закрытие заявки")
     else:
         raise HTTPException(status_code=403, detail="Недостаточно прав для изменения статуса")
 
