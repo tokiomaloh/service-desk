@@ -7,17 +7,17 @@ def create_user(db: Session, user_data: UserCreate):
     # Проверяем, есть ли уже такой пользователь
     db_user = db.query(User).filter(User.username == user_data.username).first()
     if db_user:
-        return None # Или можно выбросить исключение
+        return None 
     
     # Хешируем пароль
     hashed_password = get_password_hash(user_data.password)
     
-    # Создаем нового пользователя
+    # Создаем нового пользователя с ролью "Пользователь" (id=3)
     new_user = User(
         username=user_data.username,
         email=user_data.email,
         hashed_password=hashed_password,
-        role_id=3  # Пока ставим роль "Пользователь" (id=3) по умолчанию
+        role_id=3  # <-- Явно указываем роль
     )
     
     db.add(new_user)

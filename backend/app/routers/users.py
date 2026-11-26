@@ -39,3 +39,15 @@ def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(), db:
     # Создаем токен
     access_token = security.create_access_token(data={"sub": user.username})
     return {"access_token": access_token, "token_type": "bearer"}
+@router.get("/all")
+def get_all_users(db: Session = Depends(get_db)):
+    # В реальности здесь должна быть проверка прав (только Админ)
+    users = db.query(User).all()
+    return [
+        {
+            "id": u.id,
+            "username": u.username,
+            "email": u.email,
+            "role_id": u.role_id
+        } for u in users
+    ]

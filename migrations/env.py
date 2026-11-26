@@ -12,6 +12,13 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'b
 from app.database import Base
 from app.models.user import User
 from app.models.ticket import Ticket
+from app.models.role import Role
+from app.models.status import Status
+from app.models.priority import Priority
+from app.models.category import Category
+from app.models.comment import Comment
+from app.models.ticket_history import TicketHistory
+from app.models.notification import Notification
 
 # 3. Настраиваем метаданные
 target_metadata = Base.metadata
@@ -22,8 +29,6 @@ config = context.config
 # Настраиваем логирование
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
-
-# ... дальше идет остальной код без изменений ...
 
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode."""

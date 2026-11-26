@@ -10,10 +10,8 @@ function Tickets() {
   const [showForm, setShowForm] = useState(false);
   const navigate = useNavigate();
 
-  // Загрузка заявок
   const fetchTickets = async () => {
     try {
-      // ИЗМЕНЕНО: убрали /api в начале
       const response = await api.get('/tickets/');
       setTickets(response.data);
     } catch (err) {
@@ -25,16 +23,14 @@ function Tickets() {
     fetchTickets();
   }, []);
 
-  // Создание заявки
   const handleCreate = async (e) => {
     e.preventDefault();
     try {
-      // ИЗМЕНЕНО: убрали /api в начале
       await api.post('/tickets/', { title, description });
       setTitle('');
       setDescription('');
       setShowForm(false);
-      fetchTickets(); // Обновляем список
+      fetchTickets();
     } catch (err) {
       setError('Ошибка создания заявки.');
     }
@@ -53,7 +49,6 @@ function Tickets() {
 
       {error && <p style={{ color: 'red' }}>{error}</p>}
 
-      {/* Форма создания */}
       {showForm && (
         <form onSubmit={handleCreate} style={{ border: '1px solid #ccc', padding: '15px', marginBottom: '20px' }}>
           <h3>Новая заявка</h3>
@@ -69,7 +64,6 @@ function Tickets() {
         </form>
       )}
 
-      {/* Список заявок */}
       {tickets.length === 0 ? (
         <p>Заявок пока нет.</p>
       ) : (
@@ -78,7 +72,7 @@ function Tickets() {
             <li key={ticket.id} style={{ marginBottom: '10px', border: '1px solid #ccc', padding: '10px' }}>
               <strong>#{ticket.id}: {ticket.title}</strong>
               <p>{ticket.description}</p>
-              <small>Статус: {ticket.status_id === 1 ? 'Новая' : 'В работе'}</small>
+              <small>Статус: {ticket.status_id === 1 ? 'Новая' : ticket.status_id === 2 ? 'В работе' : 'Решена'}</small>
             </li>
           ))}
         </ul>

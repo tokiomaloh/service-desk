@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom'; // <-- Добавили Link
 import api from '../services/api';
 
 function Login() {
@@ -15,11 +15,11 @@ function Login() {
       formData.append('username', username);
       formData.append('password', password);
       
-      // ИЗМЕНЕНО: убрали /api в начале, так как baseURL пустой, а Nginx добавит /api
       const response = await api.post('/users/login', formData);
       
       // Сохраняем токен в localStorage
       localStorage.setItem('token', response.data.access_token);
+      localStorage.setItem('username', username);
       navigate('/dashboard'); // Переходим на главную
     } catch (err) {
       setError('Неверный логин или пароль');
@@ -51,6 +51,10 @@ function Login() {
         </div>
         <button type="submit">Войти</button>
       </form>
+      {/* <-- ДОБАВЛЯЕМ ССЫЛКУ НА РЕГИСТРАЦИЮ --> */}
+      <p style={{ marginTop: '20px', textAlign: 'center' }}>
+        Нет аккаунта? <Link to="/register">Зарегистрироваться</Link>
+      </p>
     </div>
   );
 }

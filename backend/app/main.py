@@ -1,4 +1,6 @@
 from fastapi import FastAPI
+# Импортируем все модели, чтобы SQLAlchemy видел связи
+from app.models import role, user, ticket, category, status, priority, comment, ticket_history, notification
 from fastapi.middleware.cors import CORSMiddleware  # <-- Добавили импорт
 from app.routers import users, tickets
 
