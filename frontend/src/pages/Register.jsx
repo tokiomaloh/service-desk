@@ -26,6 +26,7 @@ function Register() {
       const response = await api.post('/users/login', formData);
       localStorage.setItem('token', response.data.access_token);
       localStorage.setItem('username', username);
+      window.dispatchEvent(new Event('service-desk-auth-change'));
       navigate('/dashboard', { replace: true });
     } catch (err) {
       if (err.response?.config?.url?.includes('/users/login')) {
