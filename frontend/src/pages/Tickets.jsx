@@ -23,6 +23,9 @@ function Tickets() {
   const [commentText, setCommentText] = useState('');
   const [detailsError, setDetailsError] = useState('');
   const [loadingComments, setLoadingComments] = useState(false);
+  const [assignees, setAssignees] = useState([]);
+  const [selectedAssigneeId, setSelectedAssigneeId] = useState('');
+  const [assigning, setAssigning] = useState(false);
   const navigate = useNavigate();
 
   const fetchTickets = async () => {
@@ -39,6 +42,10 @@ function Tickets() {
     try {
       const response = await api.get('/users/me');
       setCurrentUser(response.data);
+      if ([1, 2].includes(response.data.role_id)) {
+        const staffResponse = await api.get('/users/assignees');
+        setAssignees(staffResponse.data);
+      }
     } catch (err) {
       setError('Не удалось определить текущего пользователя.');
     }
@@ -64,6 +71,7 @@ function Tickets() {
 
   const openTicket = async (ticket) => {
     setSelectedTicket(ticket);
+    setSelectedAssigneeId(ticket.assignee_id ? String(ticket.assignee_id) : '');
     setComments([]);
     setCommentText('');
     setDetailsError('');
@@ -112,6 +120,24 @@ function Tickets() {
     }
   };
 
+  const handleAssign = async () => {
+    if (!selectedTicket || !selectedAssigneeId) return;
+    setAssigning(true);
+    try {
+      const response = await api.patch('/tickets/' + selectedTicket.id + '/assign', {
+        assignee_id: Number(selectedAssigneeId),
+      });
+      setSelectedTicket(response.data);
+      setTickets((previous) => previous.map((ticket) =>
+        ticket.id === selectedTicket.id ? { ...ticket, ...response.data } : ticket
+      ));
+      setDetailsError('');
+    } catch (err) {
+      setDetailsError(err.response?.data?.detail || 'Не удалось назначить исполнителя.');
+    } finally {
+      setAssigning(false);
+    }
+  };
   const isStaff = currentUser?.role_id === 1 || currentUser?.role_id === 2;
   const isRequester = currentUser?.role_id === 3;
 
@@ -178,7 +204,30 @@ function Tickets() {
           <p style={{ whiteSpace: 'pre-wrap' }}>{selectedTicket.description}</p>
           <p>Статус: <strong>{STATUS_LABELS[selectedTicket.status_id] || 'Неизвестен'}</strong></p>
           <p>Создатель: {selectedTicket.creator_id}</p>
-          <p>Исполнитель: {selectedTicket.assignee_id ?? 'Не назначен'}</p>
+          <p>Исполнитель: {selectedTicket.assignee_id
+            ? (assignees.find((person) => person.id === selectedTicket.assignee_id)?.username || 'Пользователь #' + selectedTicket.assignee_id)
+            : 'Не назначен'}</p>
+
+          {isStaff && (
+            <div style={{ marginTop: '12px' }}>
+              <label htmlFor="ticket-assignee"><strong>Назначить исполнителя:</strong></label>{' '}
+              <select
+                id="ticket-assignee"
+                value={selectedAssigneeId}
+                onChange={(e) => setSelectedAssigneeId(e.target.value)}
+              >
+                <option value="">Выберите сотрудника</option>
+                {assignees.map((person) => (
+                  <option key={person.id} value={person.id}>
+                    {person.username} ({person.role_id === 1 ? 'Администратор' : 'Исполнитель'})
+                  </option>
+                ))}
+              </select>{' '}
+              <button type="button" onClick={handleAssign} disabled={!selectedAssigneeId || assigning}>
+                {assigning ? 'Назначение...' : 'Назначить'}
+              </button>
+            </div>
+          )}
 
           {(isStaff || (isRequester && selectedTicket.creator_id === currentUser?.id)) && (
             <div style={{ marginTop: '12px' }}>
