@@ -51,12 +51,16 @@ def get_assignees(
     """Return active staff members available for ticket assignment."""
     if current_user.role_id not in (1, 2):
         raise HTTPException(status_code=403, detail="Недостаточно прав")
-    return (
+    users = (
         db.query(User)
         .filter(User.is_active.is_(True), User.role_id.in_((1, 2)))
         .order_by(User.username)
         .all()
     )
+    return [
+        {"id": user.id, "username": user.username, "role_id": user.role_id}
+        for user in users
+    ]
 
 @router.get("/all", response_model=list[UserResponse])
 def get_all_users(
