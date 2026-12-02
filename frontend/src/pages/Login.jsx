@@ -20,7 +20,8 @@ function Login() {
       const response = await api.post('/users/login', formData);
       localStorage.setItem('token', response.data.access_token);
       localStorage.setItem('username', username);
-      navigate('/dashboard');
+      window.dispatchEvent(new Event('service-desk-auth-change'));
+      navigate('/dashboard', { replace: true });
     } catch (err) {
       setError('Неверный логин или пароль. Проверьте введённые данные.');
     } finally {
