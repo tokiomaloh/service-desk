@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.dependencies import get_current_active_user, require_roles, ADMIN_ROLE_ID
-from app.schemas.user import UserCreate, UserResponse, Token
+from app.schemas.user import UserCreate, UserResponse, Token, UserRoleUpdate
 from app.services import user_service
 from app.core import security
 from app.models.user import User
@@ -52,7 +52,7 @@ def get_all_users(
 @router.patch("/{user_id}/role", response_model=UserResponse)
 def update_user_role(
     user_id: int,
-    role_id: int,
+    role_data: UserRoleUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles(ADMIN_ROLE_ID)),
 ):
@@ -61,19 +61,19 @@ def update_user_role(
     if target_user is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Пользователь не найден")
 
-    role = db.query(Role).filter(Role.id == role_id).first()
+    role = db.query(Role).filter(Role.id == role_data.role_id).first()
     if role is None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Указанная роль не существует")
 
     # Prevent an administrator from accidentally removing their own admin access.
-    if target_user.id == current_user.id and role_id != ADMIN_ROLE_ID:
+    if target_user.id == current_user.id and role_data.role_id != ADMIN_ROLE_ID:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Нельзя изменить собственную роль администратора",
         )
 
     # Keep at least one administrator in the system.
-    if target_user.role_id == ADMIN_ROLE_ID and role_id != ADMIN_ROLE_ID:
+    if target_user.role_id == ADMIN_ROLE_ID and role_data.role_id != ADMIN_ROLE_ID:
         other_admin_exists = db.query(User).filter(
             User.role_id == ADMIN_ROLE_ID,
             User.id != target_user.id,
@@ -85,7 +85,7 @@ def update_user_role(
                 detail="Нельзя снять роль у последнего активного администратора",
             )
 
-    target_user.role_id = role_id
+    target_user.role_id = role_data.role_id
     db.commit()
     db.refresh(target_user)
     return target_user
