@@ -45,7 +45,6 @@ function Dashboard() {
           <li style={{ padding: '10px', backgroundColor: '#e9ecef', borderRadius: '5px', marginBottom: '5px', cursor: 'pointer' }}>Главная панель</li>
           <li style={{ padding: '10px', cursor: 'pointer' }} onClick={() => navigate('/tickets')}>Все заявки</li>
           <li style={{ padding: '10px', cursor: 'pointer' }} onClick={() => navigate('/employees')}>Сотрудники</li>
-          <li style={{ padding: '10px', cursor: 'pointer' }}>Настройки</li>
         </ul>
         <button onClick={handleLogout} style={{ marginTop: '50px', padding: '10px', width: '100%', backgroundColor: '#dc3545', color: 'white', border: 'none', borderRadius: '5px', cursor: 'pointer' }}>Выйти</button>
       </div>
