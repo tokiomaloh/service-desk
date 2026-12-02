@@ -108,7 +108,7 @@ function Tickets() {
       const response = await api.patch(`/tickets/${selectedTicket.id}/status`, {
         status_id: statusId,
       });
-      setSelectedTicket(response.data);
+      setSelectedTicket((previous) => ({ ...previous, ...response.data }));
       setTickets((previous) =>
         previous.map((ticket) =>
           ticket.id === selectedTicket.id ? { ...ticket, ...response.data } : ticket
@@ -127,7 +127,7 @@ function Tickets() {
       const response = await api.patch('/tickets/' + selectedTicket.id + '/assign', {
         assignee_id: Number(selectedAssigneeId),
       });
-      setSelectedTicket(response.data);
+      setSelectedTicket((previous) => ({ ...previous, ...response.data }));
       setTickets((previous) => previous.map((ticket) =>
         ticket.id === selectedTicket.id ? { ...ticket, ...response.data } : ticket
       ));
@@ -203,7 +203,7 @@ function Tickets() {
           <h3>{selectedTicket.title}</h3>
           <p style={{ whiteSpace: 'pre-wrap' }}>{selectedTicket.description}</p>
           <p>Статус: <strong>{STATUS_LABELS[selectedTicket.status_id] || 'Неизвестен'}</strong></p>
-          <p>Создатель: {selectedTicket.creator_id}</p>
+          <p>Создатель: {selectedTicket.creator_username || (selectedTicket.creator_id === currentUser?.id ? currentUser.username : 'Пользователь #' + selectedTicket.creator_id)}</p>
           <p>Исполнитель: {selectedTicket.assignee_id
             ? (assignees.find((person) => person.id === selectedTicket.assignee_id)?.username || 'Пользователь #' + selectedTicket.assignee_id)
             : 'Не назначен'}</p>
@@ -255,7 +255,7 @@ function Tickets() {
               {comments.map((comment) => (
                 <li key={comment.id} style={{ marginBottom: '10px' }}>
                   <p style={{ marginBottom: '4px' }}>{comment.text}</p>
-                  <small>Пользователь #{comment.user_id} · {comment.created_at ? new Date(comment.created_at).toLocaleString() : ''}</small>
+                  <small>{comment.username || 'Пользователь #' + comment.user_id} · {comment.created_at ? new Date(comment.created_at).toLocaleString() : ''}</small>
                 </li>
               ))}
             </ul>
