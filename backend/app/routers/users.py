@@ -42,6 +42,22 @@ def get_me(current_user: User = Depends(get_current_active_user)):
     return current_user
 
 
+
+@router.get("/assignees")
+def get_assignees(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Return active staff members available for ticket assignment."""
+    if current_user.role_id not in (1, 2):
+        raise HTTPException(status_code=403, detail="Недостаточно прав")
+    return (
+        db.query(User)
+        .filter(User.is_active.is_(True), User.role_id.in_((1, 2)))
+        .order_by(User.username)
+        .all()
+    )
+
 @router.get("/all", response_model=list[UserResponse])
 def get_all_users(
     db: Session = Depends(get_db),
