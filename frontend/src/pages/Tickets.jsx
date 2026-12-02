@@ -130,7 +130,8 @@ function Tickets() {
   const handleLogout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('username');
-    navigate('/login');
+    window.dispatchEvent(new Event('service-desk-auth-change'));
+    navigate('/login', { replace: true });
   };
 
   const isStaff = currentUser?.role_id === 1 || currentUser?.role_id === 2;
