@@ -64,7 +64,8 @@ function Employees() {
   const handleLogout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('username');
-    navigate('/login');
+    window.dispatchEvent(new Event('service-desk-auth-change'));
+    navigate('/login', { replace: true });
   };
 
   const sections = [
