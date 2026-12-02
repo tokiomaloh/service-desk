@@ -70,6 +70,10 @@ function Tickets() {
   };
 
   const openTicket = async (ticket) => {
+    if (selectedTicket?.id === ticket.id) {
+      setSelectedTicket(null);
+      return;
+    }
     setSelectedTicket(ticket);
     setSelectedAssigneeId(ticket.assignee_id ? String(ticket.assignee_id) : '');
     setComments([]);
@@ -198,13 +202,7 @@ function Tickets() {
                       </div>
                       <div style={{ marginTop: 13 }}><button className="btn btn-secondary btn-small" onClick={() => openTicket(ticket)}>Открыть обращение　→</button></div>
                     </article>
-                  ))}
-                </div>
-              )}
-            </div>
-          </section>
-
-          {selectedTicket && (
+          {selectedTicket?.id === ticket.id && (
             <section className="panel ticket-detail">
               <div className="panel-header">
                 <div><div className="page-eyebrow">Карточка обращения</div><h2 className="panel-title">Заявка №{selectedTicket.id}</h2></div>
@@ -262,6 +260,12 @@ function Tickets() {
               </div>
             </section>
           )}
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+
         </div>
       </main>
     </div>
