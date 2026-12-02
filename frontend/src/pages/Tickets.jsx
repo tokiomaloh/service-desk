@@ -1,14 +1,10 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import api from '../services/api';
 
 const STATUS_LABELS = {
-  1: 'Новая',
-  2: 'В работе',
-  3: 'Ожидает',
-  4: 'Решена',
-  5: 'Закрыта',
-  6: 'Отменена',
+  1: 'Новая', 2: 'В работе', 3: 'Ожидает',
+  4: 'Решена', 5: 'Закрыта', 6: 'Отменена',
 };
 
 function Tickets() {
@@ -26,6 +22,7 @@ function Tickets() {
   const [assignees, setAssignees] = useState([]);
   const [selectedAssigneeId, setSelectedAssigneeId] = useState('');
   const [assigning, setAssigning] = useState(false);
+  const [creating, setCreating] = useState(false);
   const navigate = useNavigate();
 
   const fetchTickets = async () => {
@@ -56,16 +53,19 @@ function Tickets() {
     fetchCurrentUser();
   }, []);
 
-  const handleCreate = async (e) => {
-    e.preventDefault();
+  const handleCreate = async (event) => {
+    event.preventDefault();
+    setCreating(true);
     try {
       await api.post('/tickets/', { title, description });
       setTitle('');
       setDescription('');
       setShowForm(false);
-      fetchTickets();
+      await fetchTickets();
     } catch (err) {
       setError(err.response?.data?.detail || 'Ошибка создания заявки.');
+    } finally {
+      setCreating(false);
     }
   };
 
@@ -77,7 +77,7 @@ function Tickets() {
     setDetailsError('');
     setLoadingComments(true);
     try {
-      const response = await api.get(`/tickets/${ticket.id}/comments`);
+      const response = await api.get('/tickets/' + ticket.id + '/comments');
       setComments(response.data);
     } catch (err) {
       setDetailsError(err.response?.data?.detail || 'Не удалось загрузить комментарии.');
@@ -86,13 +86,11 @@ function Tickets() {
     }
   };
 
-  const handleAddComment = async (e) => {
-    e.preventDefault();
+  const handleAddComment = async (event) => {
+    event.preventDefault();
     if (!selectedTicket || !commentText.trim()) return;
     try {
-      const response = await api.post(`/tickets/${selectedTicket.id}/comments`, {
-        text: commentText.trim(),
-      });
+      const response = await api.post('/tickets/' + selectedTicket.id + '/comments', { text: commentText.trim() });
       setComments((previous) => [...previous, response.data]);
       setCommentText('');
       setDetailsError('');
@@ -101,19 +99,13 @@ function Tickets() {
     }
   };
 
-  const handleStatusChange = async (e) => {
-    const statusId = Number(e.target.value);
+  const handleStatusChange = async (event) => {
+    const statusId = Number(event.target.value);
     if (!selectedTicket || !statusId) return;
     try {
-      const response = await api.patch(`/tickets/${selectedTicket.id}/status`, {
-        status_id: statusId,
-      });
+      const response = await api.patch('/tickets/' + selectedTicket.id + '/status', { status_id: statusId });
       setSelectedTicket((previous) => ({ ...previous, ...response.data }));
-      setTickets((previous) =>
-        previous.map((ticket) =>
-          ticket.id === selectedTicket.id ? { ...ticket, ...response.data } : ticket
-        )
-      );
+      setTickets((previous) => previous.map((ticket) => ticket.id === selectedTicket.id ? { ...ticket, ...response.data } : ticket));
       setDetailsError('');
     } catch (err) {
       setDetailsError(err.response?.data?.detail || 'Не удалось изменить статус.');
@@ -124,13 +116,9 @@ function Tickets() {
     if (!selectedTicket || !selectedAssigneeId) return;
     setAssigning(true);
     try {
-      const response = await api.patch('/tickets/' + selectedTicket.id + '/assign', {
-        assignee_id: Number(selectedAssigneeId),
-      });
+      const response = await api.patch('/tickets/' + selectedTicket.id + '/assign', { assignee_id: Number(selectedAssigneeId) });
       setSelectedTicket((previous) => ({ ...previous, ...response.data }));
-      setTickets((previous) => previous.map((ticket) =>
-        ticket.id === selectedTicket.id ? { ...ticket, ...response.data } : ticket
-      ));
+      setTickets((previous) => previous.map((ticket) => ticket.id === selectedTicket.id ? { ...ticket, ...response.data } : ticket));
       setDetailsError('');
     } catch (err) {
       setDetailsError(err.response?.data?.detail || 'Не удалось назначить исполнителя.');
@@ -138,146 +126,143 @@ function Tickets() {
       setAssigning(false);
     }
   };
+
+  const handleLogout = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('username');
+    navigate('/login');
+  };
+
   const isStaff = currentUser?.role_id === 1 || currentUser?.role_id === 2;
   const isRequester = currentUser?.role_id === 3;
+  const username = currentUser?.username || localStorage.getItem('username') || 'Пользователь';
+  const roleName = currentUser?.role_id === 1 ? 'Администратор' : currentUser?.role_id === 2 ? 'Исполнитель' : 'Заявитель';
+  const initials = username.slice(0, 1).toUpperCase();
 
   return (
-    <div style={{ padding: '20px', maxWidth: '1000px', margin: '0 auto', color: '#1f2937' }}>
-      <h1>Список заявок</h1>
+    <div className="app-shell">
+      <aside className="sidebar">
+        <div className="brand"><div className="brand-mark">S</div><div><div className="brand-name">Service Desk</div><div className="brand-caption">Support workspace</div></div></div>
+        <div className="nav-label">Рабочее пространство</div>
+        <nav>
+          <Link className="nav-link" to="/dashboard"><span className="nav-icon">⌂</span>Главная панель</Link>
+          <Link className="nav-link active" to="/tickets"><span className="nav-icon">▤</span>Заявки</Link>
+          {currentUser?.role_id === 1 && <Link className="nav-link" to="/employees"><span className="nav-icon">♙</span>Сотрудники</Link>}
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="profile-mini"><div className="avatar">{initials}</div><div><div className="profile-name">{username}</div><div className="profile-role">{roleName}</div></div></div>
+          <button className="logout-button" onClick={handleLogout}>↪　Выйти из системы</button>
+        </div>
+      </aside>
 
-      <button onClick={() => navigate('/dashboard')} style={{ marginBottom: '10px' }}>
-        Назад на главную
-      </button>
-      <button onClick={() => setShowForm(!showForm)} style={{ marginLeft: '10px', marginBottom: '10px' }}>
-        {showForm ? 'Отменить' : 'Создать заявку'}
-      </button>
+      <main className="main-area">
+        <div className="content-wrap">
+          <header className="page-topbar">
+            <div><div className="page-eyebrow">Управление обращениями</div><h1 className="page-title">Заявки</h1><p className="page-subtitle">Создавайте обращения и отслеживайте ход их выполнения.</p></div>
+            <div className="topbar-user"><div className="avatar">{initials}</div><span>{username}</span></div>
+          </header>
 
-      {error && <p style={{ color: 'red' }}>{error}</p>}
-
-      {showForm && (
-        <form onSubmit={handleCreate} style={{ border: '1px solid #ccc', padding: '15px', marginBottom: '20px' }}>
-          <h3>Новая заявка</h3>
-          <div>
-            <label>Тема:</label>
-            <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} required minLength={3} />
-          </div>
-          <div>
-            <label>Описание:</label>
-            <textarea value={description} onChange={(e) => setDescription(e.target.value)} required />
-          </div>
-          <button type="submit">Отправить</button>
-        </form>
-      )}
-
-      {tickets.length === 0 ? (
-        <p>Заявок пока нет.</p>
-      ) : (
-        <ul style={{ listStyle: 'none', padding: 0 }}>
-          {tickets.map((ticket) => (
-            <li key={ticket.id} style={{ marginBottom: '10px', border: '1px solid #ccc', padding: '12px', borderRadius: '6px', color: '#1f2937', backgroundColor: '#ffffff' }}>
-              <button
-                type="button"
-                onClick={() => openTicket(ticket)}
-                style={{ border: 0, background: 'none', padding: 0, cursor: 'pointer', textAlign: 'left', fontSize: '16px', color: '#111827' }}
-              >
-                <strong>#{ticket.id}: {ticket.title}</strong>
-              </button>
-              <p>{ticket.description}</p>
-              <small>Статус: {STATUS_LABELS[ticket.status_id] || 'Неизвестен'}</small>
-              <div>
-                <button type="button" onClick={() => openTicket(ticket)} style={{ marginTop: '8px' }}>
-                  Открыть заявку
-                </button>
+          {error && <div className="notice notice-error" role="alert">{error}</div>}
+          <section className="panel">
+            <div className="panel-header">
+              <div><h2 className="panel-title">Все обращения</h2><p className="page-subtitle">{tickets.length} заявок в списке</p></div>
+              <button className="btn btn-primary" onClick={() => { setShowForm((value) => !value); setError(''); }}>{showForm ? 'Закрыть форму' : '＋ Создать заявку'}</button>
+            </div>
+            {showForm && (
+              <div className="panel-body" style={{ borderBottom: '1px solid var(--line)', background: '#fcfcff' }}>
+                <form className="form-grid" onSubmit={handleCreate}>
+                  <div><h3 className="panel-title" style={{ marginBottom: 15 }}>Новое обращение</h3></div>
+                  <div className="field"><label htmlFor="ticket-title">Тема заявки</label><input id="ticket-title" value={title} onChange={(event) => setTitle(event.target.value)} required minLength={3} maxLength={200} placeholder="Например, не работает корпоративная почта" /></div>
+                  <div className="field"><label htmlFor="ticket-description">Описание проблемы</label><textarea id="ticket-description" value={description} onChange={(event) => setDescription(event.target.value)} required placeholder="Опишите проблему подробнее…" /></div>
+                  <div><button className="btn btn-primary" type="submit" disabled={creating}>{creating ? 'Создание…' : 'Отправить заявку'}</button></div>
+                </form>
               </div>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {selectedTicket && (
-        <section style={{ marginTop: '25px', border: '1px solid #888', borderRadius: '8px', padding: '16px', color: '#1f2937', backgroundColor: '#ffffff' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
-            <h2>Заявка #{selectedTicket.id}</h2>
-            <button type="button" onClick={() => setSelectedTicket(null)}>Закрыть</button>
-          </div>
-          <h3>{selectedTicket.title}</h3>
-          <p style={{ whiteSpace: 'pre-wrap' }}>{selectedTicket.description}</p>
-          <p>Статус: <strong>{STATUS_LABELS[selectedTicket.status_id] || 'Неизвестен'}</strong></p>
-          <p>Создатель: {selectedTicket.creator_username || (selectedTicket.creator_id === currentUser?.id ? currentUser.username : 'Пользователь #' + selectedTicket.creator_id)}</p>
-          <p>Исполнитель: {selectedTicket.assignee_id
-            ? (assignees.find((person) => person.id === selectedTicket.assignee_id)?.username || 'Пользователь #' + selectedTicket.assignee_id)
-            : 'Не назначен'}</p>
-
-          {isStaff && (
-            <div style={{ marginTop: '12px' }}>
-              <label htmlFor="ticket-assignee"><strong>Назначить исполнителя:</strong></label>{' '}
-              <select
-                id="ticket-assignee"
-                value={selectedAssigneeId}
-                onChange={(e) => setSelectedAssigneeId(e.target.value)}
-              >
-                <option value="">Выберите сотрудника</option>
-                {assignees.map((person) => (
-                  <option key={person.id} value={person.id}>
-                    {person.username} ({person.role_id === 1 ? 'Администратор' : 'Исполнитель'})
-                  </option>
-                ))}
-              </select>{' '}
-              <button type="button" onClick={handleAssign} disabled={!selectedAssigneeId || assigning}>
-                {assigning ? 'Назначение...' : 'Назначить'}
-              </button>
+            )}
+            <div className="panel-body">
+              {tickets.length === 0 ? <div className="empty-state">Заявок пока нет. Создайте первое обращение.</div> : (
+                <div className="ticket-list">
+                  {tickets.map((ticket) => (
+                    <article className="ticket-card" key={ticket.id}>
+                      <div className="ticket-card-top">
+                        <div style={{ minWidth: 0 }}>
+                          <div className="ticket-number">ОБРАЩЕНИЕ №{ticket.id}</div>
+                          <button className="ticket-title" onClick={() => openTicket(ticket)}>{ticket.title}</button>
+                          <p className="ticket-description">{ticket.description}</p>
+                        </div>
+                        <span className={'status-pill status-' + ticket.status_id}>{STATUS_LABELS[ticket.status_id] || 'Неизвестен'}</span>
+                      </div>
+                      <div className="ticket-meta">
+                        <span>Создатель: {ticket.creator_username || (ticket.creator_id === currentUser?.id ? username : 'Пользователь #' + ticket.creator_id)}</span>
+                        <span>Исполнитель: {ticket.assignee_username || (ticket.assignee_id ? 'Пользователь #' + ticket.assignee_id : 'Не назначен')}</span>
+                      </div>
+                      <div style={{ marginTop: 13 }}><button className="btn btn-secondary btn-small" onClick={() => openTicket(ticket)}>Открыть обращение　→</button></div>
+                    </article>
+                  ))}
+                </div>
+              )}
             </div>
-          )}
+          </section>
 
-          {(isStaff || (isRequester && selectedTicket.creator_id === currentUser?.id)) && (
-            <div style={{ marginTop: '12px' }}>
-              <label htmlFor="ticket-status"><strong>Изменить статус:</strong></label>{' '}
-              <select
-                id="ticket-status"
-                value={selectedTicket.status_id}
-                onChange={handleStatusChange}
-              >
-                {Object.entries(STATUS_LABELS)
-                  .filter(([id]) => isStaff || Number(id) === 5)
-                  .map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-              </select>
-            </div>
-          )}
+          {selectedTicket && (
+            <section className="panel ticket-detail">
+              <div className="panel-header">
+                <div><div className="page-eyebrow">Карточка обращения</div><h2 className="panel-title">Заявка №{selectedTicket.id}</h2></div>
+                <button className="btn btn-secondary btn-small" onClick={() => setSelectedTicket(null)}>Закрыть　×</button>
+              </div>
+              <div className="panel-body">
+                <div className="detail-grid">
+                  <div>
+                    <h3 className="panel-title" style={{ fontSize: 17, marginBottom: 12 }}>{selectedTicket.title}</h3>
+                    <p className="detail-description">{selectedTicket.description}</p>
+                    <div className="detail-item"><div className="detail-label">Текущий статус</div><span className={'status-pill status-' + selectedTicket.status_id}>{STATUS_LABELS[selectedTicket.status_id] || 'Неизвестен'}</span></div>
+                    {(isStaff || (isRequester && selectedTicket.creator_id === currentUser?.id)) && (
+                      <div className="detail-item">
+                        <div className="detail-label">Изменить статус</div>
+                        <select className="control" id="ticket-status" value={selectedTicket.status_id} onChange={handleStatusChange}>
+                          {Object.entries(STATUS_LABELS).filter(([id]) => isStaff || Number(id) === selectedTicket.status_id || Number(id) === 5).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                        </select>
+                        {isRequester && <div className="muted" style={{ fontSize: 10, marginTop: 6 }}>Заявитель может подтвердить закрытие своей заявки.</div>}
+                      </div>
+                    )}
+                    {isStaff && (
+                      <div className="detail-item">
+                        <div className="detail-label">Назначить исполнителя</div>
+                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                          <select className="control" style={{ flex: '1 1 200px' }} value={selectedAssigneeId} onChange={(event) => setSelectedAssigneeId(event.target.value)}>
+                            <option value="">Выберите сотрудника</option>
+                            {assignees.map((person) => <option key={person.id} value={person.id}>{person.username} ({person.role_id === 1 ? 'Администратор' : 'Исполнитель'})</option>)}
+                          </select>
+                          <button className="btn btn-primary" onClick={handleAssign} disabled={!selectedAssigneeId || assigning}>{assigning ? 'Назначение…' : 'Назначить'}</button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  <aside>
+                    <div className="detail-item"><div className="detail-label">Создатель</div><div className="detail-value">{selectedTicket.creator_username || (selectedTicket.creator_id === currentUser?.id ? username : 'Пользователь #' + selectedTicket.creator_id)}</div></div>
+                    <div className="detail-item"><div className="detail-label">Исполнитель</div><div className="detail-value">{assignees.find((person) => person.id === selectedTicket.assignee_id)?.username || (selectedTicket.assignee_id ? 'Пользователь #' + selectedTicket.assignee_id : 'Не назначен')}</div></div>
+                    <div className="detail-item"><div className="detail-label">Номер заявки</div><div className="detail-value">#{selectedTicket.id}</div></div>
+                  </aside>
+                </div>
 
-          <hr style={{ margin: '20px 0' }} />
-          <h3>Комментарии</h3>
-          {loadingComments ? (
-            <p>Загрузка комментариев...</p>
-          ) : comments.length === 0 ? (
-            <p>Комментариев пока нет.</p>
-          ) : (
-            <ul style={{ paddingLeft: '20px' }}>
-              {comments.map((comment) => (
-                <li key={comment.id} style={{ marginBottom: '10px' }}>
-                  <p style={{ marginBottom: '4px' }}>{comment.text}</p>
-                  <small>{comment.username || 'Пользователь #' + comment.user_id} · {comment.created_at ? new Date(comment.created_at).toLocaleString() : ''}</small>
-                </li>
-              ))}
-            </ul>
+                <div style={{ borderTop: '1px solid var(--line)', margin: '10px 0 22px' }} />
+                <div style={{ marginBottom: 15 }}><h3 className="panel-title">Обсуждение</h3><p className="page-subtitle">Комментарии и история общения по заявке</p></div>
+                {loadingComments ? <div className="empty-state">Загружаем комментарии…</div> : comments.length === 0 ? <div className="empty-state" style={{ padding: 18 }}>Комментариев пока нет.</div> : (
+                  <div className="comment-list">
+                    {comments.map((comment) => (
+                      <div className="comment-item" key={comment.id}><p className="comment-text">{comment.text}</p><div className="comment-meta">{comment.username || 'Пользователь #' + comment.user_id}　·　{comment.created_at ? new Date(comment.created_at).toLocaleString() : ''}</div></div>
+                    ))}
+                  </div>
+                )}
+                <form onSubmit={handleAddComment} className="form-grid" style={{ marginTop: 20 }}>
+                  <div className="field"><label htmlFor="new-comment">Добавить комментарий</label><textarea id="new-comment" value={commentText} onChange={(event) => setCommentText(event.target.value)} required maxLength={5000} rows={3} placeholder="Напишите сообщение по этой заявке…" /></div>
+                  <div><button className="btn btn-primary" type="submit" disabled={!commentText.trim()}>Отправить комментарий　→</button></div>
+                </form>
+                {detailsError && <div className="notice notice-error" style={{ marginTop: 14, marginBottom: 0 }} role="alert">{detailsError}</div>}
+              </div>
+            </section>
           )}
-
-          <form onSubmit={handleAddComment} style={{ marginTop: '15px' }}>
-            <label htmlFor="new-comment"><strong>Добавить комментарий:</strong></label>
-            <textarea
-              id="new-comment"
-              value={commentText}
-              onChange={(e) => setCommentText(e.target.value)}
-              required
-              maxLength={5000}
-              rows={3}
-              style={{ display: 'block', width: '100%', margin: '8px 0' }}
-              placeholder="Введите текст комментария"
-            />
-            <button type="submit" disabled={!commentText.trim()}>Отправить комментарий</button>
-          </form>
-          {detailsError && <p style={{ color: 'red' }}>{detailsError}</p>}
-        </section>
-      )}
+        </div>
+      </main>
     </div>
   );
 }
