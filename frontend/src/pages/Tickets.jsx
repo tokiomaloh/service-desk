@@ -116,7 +116,7 @@ function Tickets() {
   const isRequester = currentUser?.role_id === 3;
 
   return (
-    <div style={{ padding: '20px', maxWidth: '1000px', margin: '0 auto' }}>
+    <div style={{ padding: '20px', maxWidth: '1000px', margin: '0 auto', color: '#1f2937' }}>
       <h1>Список заявок</h1>
 
       <button onClick={() => navigate('/dashboard')} style={{ marginBottom: '10px' }}>
@@ -148,11 +148,11 @@ function Tickets() {
       ) : (
         <ul style={{ listStyle: 'none', padding: 0 }}>
           {tickets.map((ticket) => (
-            <li key={ticket.id} style={{ marginBottom: '10px', border: '1px solid #ccc', padding: '12px', borderRadius: '6px' }}>
+            <li key={ticket.id} style={{ marginBottom: '10px', border: '1px solid #ccc', padding: '12px', borderRadius: '6px', color: '#1f2937', backgroundColor: '#ffffff' }}>
               <button
                 type="button"
                 onClick={() => openTicket(ticket)}
-                style={{ border: 0, background: 'none', padding: 0, cursor: 'pointer', textAlign: 'left', fontSize: '16px' }}
+                style={{ border: 0, background: 'none', padding: 0, cursor: 'pointer', textAlign: 'left', fontSize: '16px', color: '#111827' }}
               >
                 <strong>#{ticket.id}: {ticket.title}</strong>
               </button>
@@ -169,7 +169,7 @@ function Tickets() {
       )}
 
       {selectedTicket && (
-        <section style={{ marginTop: '25px', border: '1px solid #888', borderRadius: '8px', padding: '16px' }}>
+        <section style={{ marginTop: '25px', border: '1px solid #888', borderRadius: '8px', padding: '16px', color: '#1f2937', backgroundColor: '#ffffff' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
             <h2>Заявка #{selectedTicket.id}</h2>
             <button type="button" onClick={() => setSelectedTicket(null)}>Закрыть</button>
