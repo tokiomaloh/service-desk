@@ -66,6 +66,7 @@ def get_tickets(
             "description": t.description,
             "status_id": t.status_id,
             "creator_id": t.creator_id,
+            "creator_username": db.query(User.username).filter(User.id == t.creator_id).scalar(),
             "assignee_id": t.assignee_id,
             "created_at": t.created_at,
         }
@@ -131,7 +132,14 @@ def add_comment(
     db.add(new_comment)
     db.commit()
     db.refresh(new_comment)
-    return new_comment
+    return {
+        "id": new_comment.id,
+        "ticket_id": new_comment.ticket_id,
+        "user_id": new_comment.user_id,
+        "username": current_user.username,
+        "text": new_comment.text,
+        "created_at": new_comment.created_at,
+    }
 
 
 @router.get("/{ticket_id}/comments", response_model=list[CommentResponse])
@@ -144,9 +152,21 @@ def get_comments(
     if ticket is None:
         raise HTTPException(status_code=404, detail="Заявка не найдена")
     ensure_ticket_access(ticket, current_user)
-    return (
-        db.query(Comment)
+    rows = (
+        db.query(Comment, User.username)
+        .join(User, Comment.user_id == User.id)
         .filter(Comment.ticket_id == ticket_id)
         .order_by(Comment.created_at)
         .all()
     )
+    return [
+        {
+            "id": comment.id,
+            "ticket_id": comment.ticket_id,
+            "user_id": comment.user_id,
+            "username": username,
+            "text": comment.text,
+            "created_at": comment.created_at,
+        }
+        for comment, username in rows
+    ]
