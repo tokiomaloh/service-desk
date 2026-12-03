@@ -41,7 +41,9 @@ function Tickets() {
   const [showForm, setShowForm] = useState(false);
   const [currentUser, setCurrentUser] = useState(null);
   const [selectedTicket, setSelectedTicket] = useState(null);
-  const [comments, setComments] = useState([]);\n  const [ticketHistory, setTicketHistory] = useState([]);\n  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [comments, setComments] = useState([]);
+  const [ticketHistory, setTicketHistory] = useState([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
   const [commentText, setCommentText] = useState('');
   const [detailsError, setDetailsError] = useState('');
   const [loadingComments, setLoadingComments] = useState(false);
