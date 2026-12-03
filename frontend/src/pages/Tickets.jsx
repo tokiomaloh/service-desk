@@ -13,6 +13,15 @@ const CATEGORY_LABELS = {
   NETWORK: 'Сеть и подключение',
 };
 
+const HISTORY_STATUS_LABELS = {
+  NEW: 'Новая',
+  IN_PROGRESS: 'В работе',
+  PENDING: 'Ожидает',
+  RESOLVED: 'Решена',
+  CLOSED: 'Закрыта',
+  CANCELLED: 'Отменена',
+};
+
 const PRIORITY_LABELS = {
   LOW: 'Низкий',
   MEDIUM: 'Средний',
@@ -32,7 +41,7 @@ function Tickets() {
   const [showForm, setShowForm] = useState(false);
   const [currentUser, setCurrentUser] = useState(null);
   const [selectedTicket, setSelectedTicket] = useState(null);
-  const [comments, setComments] = useState([]);
+  const [comments, setComments] = useState([]);\n  const [ticketHistory, setTicketHistory] = useState([]);\n  const [loadingHistory, setLoadingHistory] = useState(false);
   const [commentText, setCommentText] = useState('');
   const [detailsError, setDetailsError] = useState('');
   const [loadingComments, setLoadingComments] = useState(false);
@@ -108,6 +117,20 @@ function Tickets() {
     }
   };
 
+  const fetchTicketHistory = async (ticketId) => {
+    setLoadingHistory(true);
+    try {
+      const response = await api.get('/tickets/' + ticketId + '/history');
+      setTicketHistory(response.data);
+    } catch (err) {
+      setDetailsError(err.response?.data?.detail || 'Не удалось загрузить историю изменений.');
+    } finally {
+      setLoadingHistory(false);
+    }
+  };
+
+  const formatHistoryValue = (value) => HISTORY_STATUS_LABELS[value] || value || '—';
+
   const openTicket = async (ticket) => {
     if (selectedTicket?.id === ticket.id) {
       setSelectedTicket(null);
@@ -123,7 +146,7 @@ function Tickets() {
       const response = await api.get('/tickets/' + ticket.id + '/comments');
       setComments(response.data);
     } catch (err) {
-      setDetailsError(err.response?.data?.detail || 'Не удалось загрузить комментарии.');
+      setDetailsError(err.response?.data?.detail || 'Не удалось загрузить данные заявки.');
     } finally {
       setLoadingComments(false);
     }
@@ -294,6 +317,53 @@ function Tickets() {
                             </div>
 
                             <div style={{ borderTop: '1px solid var(--line)', margin: '10px 0 22px' }} />
+                            <section className="history-section">
+                              <div className="history-heading">
+                                <div>
+                                  <h3 className="panel-title">История изменений</h3>
+                                  <p className="page-subtitle">Все изменения статуса и назначения исполнителя</p>
+                                </div>
+                                <span className="history-count">{ticketHistory.length}</span>
+                              </div>
+                              {loadingHistory ? (
+                                <div className="empty-state">Загружаем историю…</div>
+                              ) : ticketHistory.length === 0 ? (
+                                <div className="empty-state history-empty">Изменений пока нет.</div>
+                              ) : (
+                                <div className="history-list">
+                                  {ticketHistory.map((item) => (
+                                    <article className="history-item" key={item.id}>
+                                      <span className={'history-marker ' + (item.event_type === 'ASSIGNEE_CHANGED' ? 'history-marker-assignee' : '')} />
+                                      <div className="history-content">
+                                        <div className="history-event">
+                                          {item.event_type === 'ASSIGNEE_CHANGED' ? 'Изменён исполнитель' : 'Изменён статус'}
+                                        </div>
+                                        {item.event_type === 'ASSIGNEE_CHANGED' ? (
+                                          <div className="history-change">
+                                            <span>{item.old_assignee_username || (item.old_assignee_id ? 'Пользователь #' + item.old_assignee_id : 'Не назначен')}</span>
+                                            <span className="history-arrow">→</span>
+                                            <strong>{item.new_assignee_username || (item.new_assignee_id ? 'Пользователь #' + item.new_assignee_id : 'Не назначен')}</strong>
+                                          </div>
+                                        ) : (
+                                          <div className="history-change">
+                                            <span>{formatHistoryValue(item.old_status)}</span>
+                                            <span className="history-arrow">→</span>
+                                            <strong>{formatHistoryValue(item.new_status)}</strong>
+                                          </div>
+                                        )}
+                                        <div className="history-meta">
+                                          <span>{item.username || 'Пользователь #' + item.user_id}</span>
+                                          <span>·</span>
+                                          <time dateTime={item.changed_at}>{item.changed_at ? new Date(item.changed_at).toLocaleString('ru-RU') : 'Дата не указана'}</time>
+                                        </div>
+                                      </div>
+                                    </article>
+                                  ))}
+                                </div>
+                              )}
+                            </section>
+
+                            <div style={{ borderTop: '1px solid var(--line)', margin: '22px 0' }} />
                             <div style={{ marginBottom: 15 }}><h3 className="panel-title">Обсуждение</h3><p className="page-subtitle">Комментарии и история общения по заявке</p></div>
                             {loadingComments ? <div className="empty-state">Загружаем комментарии…</div> : comments.length === 0 ? <div className="empty-state" style={{ padding: 18 }}>Комментариев пока нет.</div> : (
                               <div className="comment-list">
