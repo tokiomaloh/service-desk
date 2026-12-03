@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app.database import get_db
 from app.dependencies import (
@@ -13,9 +13,11 @@ from app.models.category import Category
 from app.models.comment import Comment
 from app.models.priority import Priority
 from app.models.ticket import Ticket
+from app.models.ticket_history import TicketHistory
 from app.models.status import Status
 from app.models.user import User
 from app.schemas.comment import CommentCreate, CommentResponse
+from app.schemas.ticket_history import TicketHistoryResponse
 from app.services import ticket_service
 
 router = APIRouter(prefix="/api/tickets", tags=["Tickets"])
@@ -210,4 +212,54 @@ def get_comments(
             "created_at": comment.created_at,
         }
         for comment, username in rows
+    ]
+
+
+@router.get("/{ticket_id}/history", response_model=list[TicketHistoryResponse])
+def get_ticket_history(
+    ticket_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
+
+    if ticket is None:
+        raise HTTPException(status_code=404, detail="Заявка не найдена")
+
+    ensure_ticket_access(ticket, current_user)
+
+    old_assignee = aliased(User)
+    new_assignee = aliased(User)
+
+    rows = (
+        db.query(
+            TicketHistory,
+            User.username,
+            old_assignee.username,
+            new_assignee.username,
+        )
+        .join(User, TicketHistory.user_id == User.id)
+        .outerjoin(old_assignee, TicketHistory.old_assignee_id == old_assignee.id)
+        .outerjoin(new_assignee, TicketHistory.new_assignee_id == new_assignee.id)
+        .filter(TicketHistory.ticket_id == ticket_id)
+        .order_by(TicketHistory.changed_at.desc())
+        .all()
+    )
+
+    return [
+        {
+            "id": history.id,
+            "ticket_id": history.ticket_id,
+            "user_id": history.user_id,
+            "username": username,
+            "event_type": history.event_type,
+            "old_status": history.old_status,
+            "new_status": history.new_status,
+            "old_assignee_id": history.old_assignee_id,
+            "old_assignee_username": old_username,
+            "new_assignee_id": history.new_assignee_id,
+            "new_assignee_username": new_username,
+            "changed_at": history.changed_at,
+        }
+        for history, username, old_username, new_username in rows
     ]
