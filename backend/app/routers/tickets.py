@@ -9,7 +9,9 @@ from app.dependencies import (
     ensure_ticket_access,
     get_current_active_user,
 )
+from app.models.category import Category
 from app.models.comment import Comment
+from app.models.priority import Priority
 from app.models.ticket import Ticket
 from app.models.status import Status
 from app.models.user import User
@@ -22,6 +24,8 @@ router = APIRouter(prefix="/api/tickets", tags=["Tickets"])
 class TicketCreate(BaseModel):
     title: str = Field(min_length=3, max_length=200)
     description: str = Field(min_length=1, max_length=10000)
+    category_id: int = Field(gt=0)
+    priority_id: int = Field(gt=0)
 
 
 class AssignTicket(BaseModel):
@@ -32,17 +36,49 @@ class ChangeStatus(BaseModel):
     status_id: int
 
 
+@router.get("/reference-data")
+def get_ticket_reference_data(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    categories = (
+        db.query(Category)
+        .filter(Category.is_active.is_(True))
+        .order_by(Category.name)
+        .all()
+    )
+    priorities = db.query(Priority).order_by(Priority.id).all()
+    return {
+        "categories": [{"id": item.id, "name": item.name, "description": item.description} for item in categories],
+        "priorities": [{"id": item.id, "name": item.name} for item in priorities],
+    }
+
+
 @router.post("/", status_code=status.HTTP_201_CREATED)
 def create_ticket(
     ticket_data: TicketCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
+    category = (
+        db.query(Category)
+        .filter(Category.id == ticket_data.category_id, Category.is_active.is_(True))
+        .first()
+    )
+    if category is None:
+        raise HTTPException(status_code=400, detail="Выбрана несуществующая или неактивная категория")
+
+    priority = db.query(Priority).filter(Priority.id == ticket_data.priority_id).first()
+    if priority is None:
+        raise HTTPException(status_code=400, detail="Выбран несуществующий приоритет")
+
     new_ticket = Ticket(
         title=ticket_data.title.strip(),
         description=ticket_data.description.strip(),
         creator_id=current_user.id,
         status_id=1,
+        category_id=category.id,
+        priority_id=priority.id,
     )
     db.add(new_ticket)
     db.commit()
@@ -61,16 +97,21 @@ def get_tickets(
     tickets = query.order_by(Ticket.created_at.desc()).all()
     return [
         {
-            "id": t.id,
-            "title": t.title,
-            "description": t.description,
-            "status_id": t.status_id,
-            "creator_id": t.creator_id,
-            "creator_username": db.query(User.username).filter(User.id == t.creator_id).scalar(),
-            "assignee_id": t.assignee_id,
-            "created_at": t.created_at,
+            "id": ticket.id,
+            "title": ticket.title,
+            "description": ticket.description,
+            "status_id": ticket.status_id,
+            "creator_id": ticket.creator_id,
+            "creator_username": ticket.creator.username if ticket.creator else None,
+            "assignee_id": ticket.assignee_id,
+            "assignee_username": ticket.assignee.username if ticket.assignee else None,
+            "category_id": ticket.category_id,
+            "category_name": ticket.category.name if ticket.category else None,
+            "priority_id": ticket.priority_id,
+            "priority_name": ticket.priority.name if ticket.priority else None,
+            "created_at": ticket.created_at,
         }
-        for t in tickets
+        for ticket in tickets
     ]
 
 
