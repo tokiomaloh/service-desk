@@ -139,12 +139,17 @@ function Tickets() {
     setSelectedTicket(ticket);
     setSelectedAssigneeId(ticket.assignee_id ? String(ticket.assignee_id) : '');
     setComments([]);
+    setTicketHistory([]);
     setCommentText('');
     setDetailsError('');
     setLoadingComments(true);
     try {
-      const response = await api.get('/tickets/' + ticket.id + '/comments');
-      setComments(response.data);
+      const [commentsResponse, historyResponse] = await Promise.all([
+        api.get('/tickets/' + ticket.id + '/comments'),
+        api.get('/tickets/' + ticket.id + '/history'),
+      ]);
+      setComments(commentsResponse.data);
+      setTicketHistory(historyResponse.data);
     } catch (err) {
       setDetailsError(err.response?.data?.detail || 'Не удалось загрузить данные заявки.');
     } finally {
@@ -173,6 +178,7 @@ function Tickets() {
       setSelectedTicket((previous) => ({ ...previous, ...response.data }));
       setTickets((previous) => previous.map((ticket) => ticket.id === selectedTicket.id ? { ...ticket, ...response.data } : ticket));
       setDetailsError('');
+      await fetchTicketHistory(selectedTicket.id);
     } catch (err) {
       setDetailsError(err.response?.data?.detail || 'Не удалось изменить статус.');
     }
@@ -187,6 +193,7 @@ function Tickets() {
       setTickets((previous) => previous.map((ticket) => ticket.id === selectedTicket.id ? { ...ticket, ...response.data } : ticket));
       await fetchTickets();
       setDetailsError('');
+      await fetchTicketHistory(selectedTicket.id);
     } catch (err) {
       setDetailsError(err.response?.data?.detail || 'Не удалось назначить исполнителя.');
     } finally {
