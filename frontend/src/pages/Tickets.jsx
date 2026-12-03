@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../services/api';
 
@@ -187,7 +187,8 @@ function Tickets() {
               {tickets.length === 0 ? <div className="empty-state">Заявок пока нет. Создайте первое обращение.</div> : (
                 <div className="ticket-list">
                   {tickets.map((ticket) => (
-                    <article className="ticket-card" key={ticket.id}>
+                    <Fragment key={ticket.id}>
+                    <article className="ticket-card">
                       <div className="ticket-card-top">
                         <div style={{ minWidth: 0 }}>
                           <div className="ticket-number">ОБРАЩЕНИЕ №{ticket.id}</div>
@@ -260,6 +261,7 @@ function Tickets() {
               </div>
             </section>
           )}
+                    </Fragment>
                   ))}
                 </div>
               )}
