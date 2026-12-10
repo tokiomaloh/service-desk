@@ -2,7 +2,7 @@ from fastapi import FastAPI
 # Импортируем все модели, чтобы SQLAlchemy видел связи
 from app.models import role, user, ticket, category, status, priority, comment, ticket_history, notification
 from fastapi.middleware.cors import CORSMiddleware  # <-- Добавили импорт
-from app.routers import users, tickets
+from app.routers import users, tickets, assistant
 
 app = FastAPI(
     title="Service Desk API",
@@ -22,6 +22,7 @@ app.add_middleware(
 
 app.include_router(users.router)
 app.include_router(tickets.router)
+app.include_router(assistant.router)
 
 @app.get("/")
 def read_root():
