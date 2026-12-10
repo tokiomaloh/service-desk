@@ -227,6 +227,7 @@ function Tickets() {
         <nav>
           <Link className="nav-link" to="/dashboard"><span className="nav-icon">⌂</span>Главная панель</Link>
           <Link className="nav-link active" to="/tickets"><span className="nav-icon">▤</span>Заявки</Link>
+          <Link className="nav-link" to="/assistant"><span className="nav-icon">✧</span>ИИ-помощник</Link>
           {currentUser?.role_id === 1 && <Link className="nav-link" to="/employees"><span className="nav-icon">♙</span>Сотрудники</Link>}
         </nav>
         <div className="sidebar-bottom">
