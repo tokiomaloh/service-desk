@@ -249,3 +249,12 @@ a { color: var(--primary); }
   .assistant-intro { padding: 12px 14px; }
   .assistant-composer { padding: 12px; }
 }
+
+.assistant-md-paragraph { margin: 0 0 7px; }
+.assistant-md-paragraph:last-child { margin-bottom: 0; }
+.assistant-md-heading { margin: 12px 0 7px; color: #293650; font-size: 13px; font-weight: 800; }
+.assistant-md-list-item { display: flex; align-items: flex-start; gap: 8px; margin: 5px 0; padding-left: 2px; }
+.assistant-md-number { min-width: 18px; color: var(--primary); font-weight: 700; }
+.assistant-md-spacer { height: 5px; }
+.assistant-inline-code { padding: 2px 5px; border-radius: 5px; background: #f0f2f8; color: #39445e; font-family: Consolas, monospace; font-size: .92em; }
+.assistant-message-text strong { color: #293650; font-weight: 800; }
