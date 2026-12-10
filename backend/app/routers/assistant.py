@@ -1,6 +1,7 @@
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -143,6 +144,7 @@ def chat_with_assistant(
         reply = generate_assistant_reply(model_messages[-12:], current_user.role_id)
         if not history:
             conversation.title = latest_message[:117] + ("..." if len(latest_message) > 117 else "")
+        conversation.updated_at = func.now()
         db.add(StoredAssistantMessage(
             conversation_id=conversation.id,
             role="user",
