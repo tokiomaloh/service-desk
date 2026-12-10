@@ -46,3 +46,4 @@ services:
 
 volumes:
   postgres_data:
+    name: service-desk_postgres_data_v2
