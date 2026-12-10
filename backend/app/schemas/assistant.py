@@ -18,6 +18,20 @@ class AssistantChatResponse(BaseModel):
     reply: str
 
 
+class AssistantTicketDraftRequest(BaseModel):
+    conversation_id: int = Field(gt=0)
+
+
+class AssistantTicketDraftResponse(BaseModel):
+    title: str = Field(min_length=3, max_length=200)
+    description: str = Field(min_length=1, max_length=10000)
+    category_id: int = Field(gt=0)
+    priority_id: int = Field(gt=0)
+    category_name: str
+    priority_name: str
+    explanation: str = Field(max_length=1000)
+
+
 class AssistantConversationSummary(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
