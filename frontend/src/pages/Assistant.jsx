@@ -9,6 +9,28 @@ const ROLE_HINTS = {
   3: 'Помогаю разобраться с технической проблемой и подсказываю безопасные шаги диагностики.',
 };
 
+function renderInlineMarkdown(text) {
+  const normalized = text.replace(/\\([*_`])/g, '$1');
+  const parts = normalized.split(/(\\*\\*[^*]+\\*\\*|`[^`]+`)/g);
+  return parts.map((part, index) => {
+    if (part.startsWith('**') && part.endsWith('**')) return <strong key={index}>{part.slice(2, -2)}</strong>;
+    if (part.startsWith('`') && part.endsWith('`')) return <code className="assistant-inline-code" key={index}>{part.slice(1, -1)}</code>;
+    return <span key={index}>{part}</span>;
+  });
+}
+
+function renderAssistantMarkdown(content) {
+  const lines = content.replace(/\\([*_`])/g, '$1').split('\n');
+  return lines.map((line, index) => {
+    const trimmed = line.trim();
+    if (!trimmed) return <div className="assistant-md-spacer" key={index} />;
+    if (/^#{1,3}\\s/.test(trimmed)) return <h3 className="assistant-md-heading" key={index}>{renderInlineMarkdown(trimmed.replace(/^#{1,3}\\s/, ''))}</h3>;
+    if (/^[-*]\\s/.test(trimmed)) return <div className="assistant-md-list-item" key={index}><span aria-hidden="true">•</span><span>{renderInlineMarkdown(trimmed.replace(/^[-*]\\s/, ''))}</span></div>;
+    const numbered = trimmed.match(/^(\\d+)[.)]\\s(.*)$/);
+    if (numbered) return <div className="assistant-md-list-item" key={index}><span className="assistant-md-number">{numbered[1]}.</span><span>{renderInlineMarkdown(numbered[2])}</span></div>;
+    return <p className="assistant-md-paragraph" key={index}>{renderInlineMarkdown(trimmed)}</p>;
+  });
+}
 function Assistant() {
   const [currentUser, setCurrentUser] = useState(null);
   const [messages, setMessages] = useState([
@@ -125,7 +147,7 @@ function Assistant() {
                   {message.role === 'assistant' && <div className="assistant-message-avatar">✧</div>}
                   <div className="assistant-bubble">
                     <div className="assistant-message-author">{message.role === 'user' ? 'Вы' : 'ИИ-помощник'}</div>
-                    <div className="assistant-message-text">{message.content}</div>
+                    <div className="assistant-message-text">{message.role === "assistant" ? renderAssistantMarkdown(message.content) : message.content}</div>
                   </div>
                 </div>
               ))}
