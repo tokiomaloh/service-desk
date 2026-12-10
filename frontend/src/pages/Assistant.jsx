@@ -9,25 +9,58 @@ const ROLE_HINTS = {
   3: 'Помогаю разобраться с технической проблемой и подсказываю безопасные шаги диагностики.',
 };
 
+function normalizeAssistantMarkdown(text) {
+  return text
+    .replace(/\r\n/g, '\n')
+    .replace(/\\([*_#.\x60-])/g, '$1')
+    .replace(/[ \t]+$/gm, '');
+}
+
 function renderInlineMarkdown(text) {
-  const normalized = text.replace(/\\([*_`])/g, '$1');
-  const parts = normalized.split(/(\\*\\*[^*]+\\*\\*|`[^`]+`)/g);
+  const parts = text.split(/(\*\*[^*]+\*\*|\x60[^\x60]+\x60)/g);
   return parts.map((part, index) => {
-    if (part.startsWith('**') && part.endsWith('**')) return <strong key={index}>{part.slice(2, -2)}</strong>;
-    if (part.startsWith('`') && part.endsWith('`')) return <code className="assistant-inline-code" key={index}>{part.slice(1, -1)}</code>;
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return <strong key={index}>{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith('\x60') && part.endsWith('\x60')) {
+      return <code className="assistant-inline-code" key={index}>{part.slice(1, -1)}</code>;
+    }
     return <span key={index}>{part}</span>;
   });
 }
 
 function renderAssistantMarkdown(content) {
-  const lines = content.replace(/\\([*_`])/g, '$1').split('\n');
+  const lines = normalizeAssistantMarkdown(content).split('\n');
   return lines.map((line, index) => {
     const trimmed = line.trim();
     if (!trimmed) return <div className="assistant-md-spacer" key={index} />;
-    if (/^#{1,3}\\s/.test(trimmed)) return <h3 className="assistant-md-heading" key={index}>{renderInlineMarkdown(trimmed.replace(/^#{1,3}\\s/, ''))}</h3>;
-    if (/^[-*]\\s/.test(trimmed)) return <div className="assistant-md-list-item" key={index}><span aria-hidden="true">•</span><span>{renderInlineMarkdown(trimmed.replace(/^[-*]\\s/, ''))}</span></div>;
-    const numbered = trimmed.match(/^(\\d+)[.)]\\s(.*)$/);
-    if (numbered) return <div className="assistant-md-list-item" key={index}><span className="assistant-md-number">{numbered[1]}.</span><span>{renderInlineMarkdown(numbered[2])}</span></div>;
+    const heading = trimmed.match(/^#{1,3}\s+(.*)$/);
+    if (heading) {
+      return <h3 className="assistant-md-heading" key={index}>{renderInlineMarkdown(heading[1])}</h3>;
+    }
+
+    const indentation = line.match(/^\s*/)[0].length;
+    const listStyle = { marginLeft: String(Math.min(indentation, 8) * 8) + 'px' };
+    const bullet = trimmed.match(/^[-*+]\s+(.*)$/);
+    if (bullet) {
+      return (
+        <div className="assistant-md-list-item" key={index} style={listStyle}>
+          <span aria-hidden="true">•</span>
+          <span>{renderInlineMarkdown(bullet[1])}</span>
+        </div>
+      );
+    }
+
+    const numbered = trimmed.match(/^(\d+)[.)]\s+(.*)$/);
+    if (numbered) {
+      return (
+        <div className="assistant-md-list-item" key={index} style={listStyle}>
+          <span className="assistant-md-number">{numbered[1]}.</span>
+          <span>{renderInlineMarkdown(numbered[2])}</span>
+        </div>
+      );
+    }
+
     return <p className="assistant-md-paragraph" key={index}>{renderInlineMarkdown(trimmed)}</p>;
   });
 }
