@@ -14,7 +14,7 @@ if BACKEND_PATH not in sys.path:
 from app.database import Base  # noqa: E402
 from app.models import (  # noqa: E402,F401
     role, user, ticket, category, status, priority,
-    comment, ticket_history, notification,
+    comment, ticket_history, notification, assistant_conversation,
 )
 
 config = context.config
@@ -25,7 +25,6 @@ database_url = os.getenv("DATABASE_URL")
 if not database_url:
     raise RuntimeError("DATABASE_URL must be set before running Alembic")
 
-# Alembic ConfigParser treats '%' as interpolation syntax.
 config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 target_metadata = Base.metadata
 
