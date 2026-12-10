@@ -5,6 +5,7 @@ import Dashboard from './pages/Dashboard';
 import Tickets from './pages/Tickets';
 import Register from './pages/Register';
 import Employees from './pages/Employees';
+import Assistant from './pages/Assistant';
 
 function AppRoutes() {
   const [isAuthenticated, setIsAuthenticated] = useState(() => !!localStorage.getItem('token'));
@@ -25,6 +26,7 @@ function AppRoutes() {
       <Route path="/register" element={!isAuthenticated ? <Register /> : <Navigate to="/dashboard" replace />} />
       <Route path="/dashboard" element={isAuthenticated ? <Dashboard /> : <Navigate to="/login" replace />} />
       <Route path="/tickets" element={isAuthenticated ? <Tickets /> : <Navigate to="/login" replace />} />
+      <Route path="/assistant" element={isAuthenticated ? <Assistant /> : <Navigate to="/login" replace />} />
       <Route path="/employees" element={isAuthenticated ? <Employees /> : <Navigate to="/login" replace />} />
       <Route path="/" element={<Navigate to={isAuthenticated ? "/dashboard" : "/login"} replace />} />
       <Route path="*" element={<Navigate to={isAuthenticated ? "/dashboard" : "/login"} replace />} />
