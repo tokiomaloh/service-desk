@@ -74,6 +74,13 @@ function Assistant() {
   const [sending, setSending] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [error, setError] = useState('');
+  const [ticketDraft, setTicketDraft] = useState(null);
+  const [ticketDraftLoading, setTicketDraftLoading] = useState(false);
+  const [ticketCreating, setTicketCreating] = useState(false);
+  const [ticketDraftError, setTicketDraftError] = useState('');
+  const [ticketCreatedId, setTicketCreatedId] = useState(null);
+  const [ticketCategories, setTicketCategories] = useState([]);
+  const [ticketPriorities, setTicketPriorities] = useState([]);
   const messagesEndRef = useRef(null);
   const navigate = useNavigate();
 
@@ -92,6 +99,9 @@ function Assistant() {
     try {
       const response = await api.get('/assistant/conversations/' + conversationId);
       setActiveConversationId(response.data.id);
+      setTicketDraft(null);
+      setTicketDraftError('');
+      setTicketCreatedId(null);
       setMessages(response.data.messages.map(({ role, content }) => ({ role, content })));
     } catch (err) {
       setError(err.response?.data?.detail || 'Не удалось открыть историю диалога.');
@@ -135,6 +145,9 @@ function Assistant() {
     if (!content || sending) return;
 
     const userMessage = { role: 'user', content };
+    setTicketDraft(null);
+    setTicketDraftError('');
+    setTicketCreatedId(null);
     const nextMessages = [...messages, userMessage];
     setMessages(nextMessages);
     setDraft('');
@@ -164,7 +177,61 @@ function Assistant() {
     sendMessage(draft);
   };
 
+  const handleGenerateTicketDraft = async () => {
+    if (!activeConversationId || ticketDraftLoading || sending) return;
+    setTicketDraftLoading(true);
+    setTicketDraftError('');
+    setTicketCreatedId(null);
+    try {
+      const [referenceResponse, draftResponse] = await Promise.all([
+        api.get('/tickets/reference-data'),
+        api.post('/assistant/ticket-draft', { conversation_id: activeConversationId }),
+      ]);
+      setTicketCategories(referenceResponse.data.categories || []);
+      setTicketPriorities(referenceResponse.data.priorities || []);
+      setTicketDraft({
+        title: draftResponse.data.title,
+        description: draftResponse.data.description,
+        category_id: String(draftResponse.data.category_id),
+        priority_id: String(draftResponse.data.priority_id),
+        explanation: draftResponse.data.explanation || '',
+      });
+    } catch (err) {
+      setTicketDraftError(err.response?.data?.detail || 'Не удалось подготовить черновик заявки. Уточните проблему в диалоге и попробуйте ещё раз.');
+    } finally {
+      setTicketDraftLoading(false);
+    }
+  };
+
+  const handleCreateTicketFromDraft = async (event) => {
+    event.preventDefault();
+    if (!ticketDraft || ticketCreating) return;
+    setTicketCreating(true);
+    setTicketDraftError('');
+    try {
+      const response = await api.post('/tickets/', {
+        title: ticketDraft.title.trim(),
+        description: ticketDraft.description.trim(),
+        category_id: Number(ticketDraft.category_id),
+        priority_id: Number(ticketDraft.priority_id),
+      });
+      setTicketCreatedId(response.data.id);
+      setTicketDraft(null);
+      setMessages((previous) => [...previous, {
+        role: 'assistant',
+        content: 'Заявка №' + response.data.id + ' успешно создана. Её можно открыть в разделе «Заявки».'
+      }]);
+    } catch (err) {
+      setTicketDraftError(err.response?.data?.detail || 'Не удалось создать заявку. Проверьте заполненные поля.');
+    } finally {
+      setTicketCreating(false);
+    }
+  };
+
   const handleNewChat = () => {
+    setTicketDraft(null);
+    setTicketDraftError('');
+    setTicketCreatedId(null);
     if (sending) return;
     setActiveConversationId(null);
     setMessages([{ role: 'assistant', content: 'Новый диалог начат. Опишите, с чем вам помочь.' }]);
@@ -247,6 +314,34 @@ function Assistant() {
                   <strong>{ROLE_HINTS[currentUser?.role_id] || 'Помогаю с вопросами по работе Service Desk.'}</strong>
                   <span>Не отправляйте в чат пароли, коды подтверждения и другие секретные данные.</span>
                 </div>
+
+                {activeConversationId && (
+                  <div className="assistant-ticket-action">
+                    <button className="btn btn-secondary btn-small" onClick={handleGenerateTicketDraft} disabled={sending || ticketDraftLoading}>
+                      {ticketDraftLoading ? 'Подготавливаю черновик…' : '＋ Подготовить заявку из диалога'}
+                    </button>
+                    <span>ИИ проанализирует переписку и предложит заполненные поля. Заявка не будет создана без вашего подтверждения.</span>
+                  </div>
+                )}
+
+                {ticketDraft && (
+                  <form className="assistant-ticket-draft" onSubmit={handleCreateTicketFromDraft}>
+                    <div className="assistant-ticket-draft-heading">
+                      <div><h3>Черновик заявки</h3><p>Проверьте и при необходимости отредактируйте данные перед созданием.</p></div>
+                      <button type="button" className="assistant-ticket-close" onClick={() => setTicketDraft(null)} aria-label="Закрыть черновик">×</button>
+                    </div>
+                    {ticketDraft.explanation && <p className="assistant-ticket-explanation">{ticketDraft.explanation}</p>}
+                    <div className="field"><label htmlFor="assistant-ticket-title">Тема заявки</label><input id="assistant-ticket-title" value={ticketDraft.title} onChange={(event) => setTicketDraft((previous) => ({ ...previous, title: event.target.value }))} required minLength={3} maxLength={200} /></div>
+                    <div className="field"><label htmlFor="assistant-ticket-description">Описание проблемы</label><textarea id="assistant-ticket-description" value={ticketDraft.description} onChange={(event) => setTicketDraft((previous) => ({ ...previous, description: event.target.value }))} required maxLength={10000} rows={5} /></div>
+                    <div className="assistant-ticket-fields">
+                      <div className="field"><label htmlFor="assistant-ticket-category">Категория</label><select className="control" id="assistant-ticket-category" value={ticketDraft.category_id} onChange={(event) => setTicketDraft((previous) => ({ ...previous, category_id: event.target.value }))} required>{ticketCategories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
+                      <div className="field"><label htmlFor="assistant-ticket-priority">Приоритет</label><select className="control" id="assistant-ticket-priority" value={ticketDraft.priority_id} onChange={(event) => setTicketDraft((previous) => ({ ...previous, priority_id: event.target.value }))} required>{ticketPriorities.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
+                    </div>
+                    <div className="assistant-ticket-actions"><button type="button" className="btn btn-secondary btn-small" onClick={() => setTicketDraft(null)} disabled={ticketCreating}>Отмена</button><button type="submit" className="btn btn-primary" disabled={ticketCreating || !ticketDraft.title.trim() || !ticketDraft.description.trim() || !ticketDraft.category_id || !ticketDraft.priority_id}>{ticketCreating ? 'Создаю заявку…' : 'Подтвердить и создать заявку'}</button></div>
+                  </form>
+                )}
+                {ticketDraftError && <div className="notice notice-error" role="alert">{ticketDraftError}</div>}
+                {ticketCreatedId && <div className="assistant-ticket-success">Заявка №{ticketCreatedId} создана. <Link to="/tickets">Перейти к заявкам</Link></div>}
 
                 <div className="assistant-messages" aria-live="polite">
                   {messages.map((message, index) => (
