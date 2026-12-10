@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class AssistantMessage(BaseModel):
@@ -19,6 +19,8 @@ class AssistantChatResponse(BaseModel):
 
 
 class AssistantConversationSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     title: str
     created_at: datetime
@@ -26,6 +28,8 @@ class AssistantConversationSummary(BaseModel):
 
 
 class AssistantStoredMessage(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     role: str
     content: str
