@@ -25,12 +25,12 @@ class AssistantConversationSummary(BaseModel):
     updated_at: datetime
 
 
-class AssistantConversationDetail(AssistantConversationSummary):
-    messages: list["AssistantStoredMessage"]
-
-
 class AssistantStoredMessage(BaseModel):
     id: int
     role: str
     content: str
     created_at: datetime
+
+
+class AssistantConversationDetail(AssistantConversationSummary):
+    messages: list[AssistantStoredMessage]
