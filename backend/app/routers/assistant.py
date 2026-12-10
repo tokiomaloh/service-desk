@@ -7,14 +7,18 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.dependencies import get_current_active_user
 from app.models.assistant_conversation import AssistantConversation, AssistantMessage as StoredAssistantMessage
+from app.models.category import Category
+from app.models.priority import Priority
 from app.models.user import User
 from app.schemas.assistant import (
     AssistantChatRequest,
     AssistantChatResponse,
     AssistantConversationDetail,
     AssistantConversationSummary,
+    AssistantTicketDraftRequest,
+    AssistantTicketDraftResponse,
 )
-from app.services.ai_service import generate_assistant_reply
+from app.services.ai_service import generate_assistant_reply, generate_ticket_draft
 
 logger = logging.getLogger(__name__)
 
@@ -93,6 +97,63 @@ def delete_conversation(
         raise HTTPException(status_code=404, detail="Диалог не найден")
     db.delete(conversation)
     db.commit()
+
+
+@router.post("/ticket-draft", response_model=AssistantTicketDraftResponse)
+def create_ticket_draft(
+    data: AssistantTicketDraftRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    conversation = (
+        db.query(AssistantConversation)
+        .filter(
+            AssistantConversation.id == data.conversation_id,
+            AssistantConversation.user_id == current_user.id,
+        )
+        .first()
+    )
+    if conversation is None:
+        raise HTTPException(status_code=404, detail="Диалог не найден")
+
+    stored_messages = (
+        db.query(StoredAssistantMessage)
+        .filter(StoredAssistantMessage.conversation_id == conversation.id)
+        .order_by(StoredAssistantMessage.created_at.asc(), StoredAssistantMessage.id.asc())
+        .all()
+    )
+    messages = [{"role": item.role, "content": item.content} for item in stored_messages[-20:]]
+    if not any(item["role"] == "user" for item in messages):
+        raise HTTPException(status_code=400, detail="В диалоге пока нет описания проблемы")
+
+    categories = (
+        db.query(Category)
+        .filter(Category.is_active.is_(True))
+        .order_by(Category.name)
+        .all()
+    )
+    priorities = db.query(Priority).order_by(Priority.id).all()
+    if not categories or not priorities:
+        raise HTTPException(status_code=503, detail="Справочники категорий или приоритетов не заполнены")
+
+    category_options = [{"id": item.id, "name": item.name, "description": item.description or ""} for item in categories]
+    priority_options = [{"id": item.id, "name": item.name} for item in priorities]
+
+    try:
+        draft = generate_ticket_draft(messages, category_options, priority_options)
+        return draft
+    except RuntimeError as exc:
+        logger.warning("Ticket draft generation failed: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    except Exception as exc:
+        logger.exception("Ticket draft generation failed")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Не удалось подготовить черновик заявки. Повторите попытку.",
+        ) from exc
 
 
 @router.post("/chat", response_model=AssistantChatResponse)
