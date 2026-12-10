@@ -64,21 +64,59 @@ function renderAssistantMarkdown(content) {
     return <p className="assistant-md-paragraph" key={index}>{renderInlineMarkdown(trimmed)}</p>;
   });
 }
+
 function Assistant() {
   const [currentUser, setCurrentUser] = useState(null);
-  const [messages, setMessages] = useState([
-    { role: 'assistant', content: 'Здравствуйте! Я ИИ-помощник Service Desk. Опишите вашу задачу или проблему — постараюсь помочь.' },
-  ]);
+  const [conversations, setConversations] = useState([]);
+  const [activeConversationId, setActiveConversationId] = useState(null);
+  const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const [loadingHistory, setLoadingHistory] = useState(true);
   const [error, setError] = useState('');
   const messagesEndRef = useRef(null);
   const navigate = useNavigate();
+
+  const welcomeMessage = 'Здравствуйте! Я ИИ-помощник Service Desk. Опишите вашу задачу или проблему — постараюсь помочь.';
+
+  const refreshConversations = async () => {
+    const response = await api.get('/assistant/conversations');
+    setConversations(response.data);
+    return response.data;
+  };
+
+  const openConversation = async (conversationId) => {
+    if (sending) return;
+    setLoadingHistory(true);
+    setError('');
+    try {
+      const response = await api.get('/assistant/conversations/' + conversationId);
+      setActiveConversationId(response.data.id);
+      setMessages(response.data.messages.map(({ role, content }) => ({ role, content })));
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Не удалось открыть историю диалога.');
+    } finally {
+      setLoadingHistory(false);
+    }
+  };
 
   useEffect(() => {
     api.get('/users/me')
       .then((response) => setCurrentUser(response.data))
       .catch(() => setError('Не удалось загрузить данные пользователя. Обновите страницу или войдите в систему заново.'));
+
+    refreshConversations()
+      .then((items) => {
+        if (items.length > 0) {
+          return api.get('/assistant/conversations/' + items[0].id).then((response) => {
+            setActiveConversationId(response.data.id);
+            setMessages(response.data.messages.map(({ role, content }) => ({ role, content })));
+          });
+        }
+        setMessages([{ role: 'assistant', content: welcomeMessage }]);
+      })
+      .catch(() => setError('Не удалось загрузить историю диалогов.'))
+      .finally(() => setLoadingHistory(false));
   }, []);
 
   useEffect(() => {
@@ -105,12 +143,15 @@ function Assistant() {
 
     try {
       const response = await api.post('/assistant/chat', {
+        conversation_id: activeConversationId,
         messages: nextMessages.slice(-12).map(({ role, content: messageContent }) => ({
           role,
           content: messageContent,
         })),
       });
+      setActiveConversationId(response.data.conversation_id);
       setMessages((previous) => [...previous, { role: 'assistant', content: response.data.reply }]);
+      await refreshConversations();
     } catch (err) {
       setError(err.response?.data?.detail || 'Не удалось получить ответ. Проверьте подключение и повторите попытку.');
     } finally {
@@ -125,11 +166,25 @@ function Assistant() {
 
   const handleNewChat = () => {
     if (sending) return;
-    setMessages([
-      { role: 'assistant', content: 'Новый диалог начат. Опишите, с чем вам помочь.' },
-    ]);
+    setActiveConversationId(null);
+    setMessages([{ role: 'assistant', content: 'Новый диалог начат. Опишите, с чем вам помочь.' }]);
     setError('');
     setDraft('');
+  };
+
+  const handleDeleteConversation = async (event, conversationId) => {
+    event.stopPropagation();
+    if (sending) return;
+    try {
+      await api.delete('/assistant/conversations/' + conversationId);
+      const remaining = await refreshConversations();
+      if (activeConversationId === conversationId) {
+        setActiveConversationId(null);
+        setMessages([{ role: 'assistant', content: 'Диалог удалён. Можете начать новый разговор.' }]);
+      }
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Не удалось удалить диалог.');
+    }
   };
 
   const username = currentUser?.username || localStorage.getItem('username') || 'Пользователь';
@@ -169,45 +224,66 @@ function Assistant() {
               <button className="btn btn-secondary btn-small" onClick={handleNewChat} disabled={sending}>＋ Новый диалог</button>
             </div>
 
-            <div className="assistant-intro">
-              <strong>{ROLE_HINTS[currentUser?.role_id] || 'Помогаю с вопросами по работе Service Desk.'}</strong>
-              <span>Не отправляйте в чат пароли, коды подтверждения и другие секретные данные.</span>
-            </div>
-
-            <div className="assistant-messages" aria-live="polite">
-              {messages.map((message, index) => (
-                <div className={'assistant-message-row ' + (message.role === 'user' ? 'is-user' : 'is-assistant')} key={index}>
-                  {message.role === 'assistant' && <div className="assistant-message-avatar">✧</div>}
-                  <div className="assistant-bubble">
-                    <div className="assistant-message-author">{message.role === 'user' ? 'Вы' : 'ИИ-помощник'}</div>
-                    <div className="assistant-message-text">{message.role === "assistant" ? renderAssistantMarkdown(message.content) : message.content}</div>
-                  </div>
+            <div className="assistant-workspace">
+              <aside className="assistant-history">
+                <div className="assistant-history-heading">История диалогов</div>
+                {loadingHistory && <div className="assistant-history-empty">Загрузка…</div>}
+                {!loadingHistory && conversations.length === 0 && <div className="assistant-history-empty">Сохранённых диалогов пока нет.</div>}
+                <div className="assistant-history-list">
+                  {conversations.map((conversation) => (
+                    <div className={'assistant-history-item ' + (activeConversationId === conversation.id ? 'active' : '')} key={conversation.id}>
+                      <button className="assistant-history-open" onClick={() => openConversation(conversation.id)} disabled={sending || loadingHistory}>
+                        <span className="assistant-history-title">{conversation.title}</span>
+                        <span className="assistant-history-date">{new Date(conversation.updated_at).toLocaleDateString('ru-RU')}</span>
+                      </button>
+                      <button className="assistant-history-delete" onClick={(event) => handleDeleteConversation(event, conversation.id)} disabled={sending} title="Удалить диалог" aria-label="Удалить диалог">×</button>
+                    </div>
+                  ))}
                 </div>
-              ))}
-              {sending && <div className="assistant-message-row is-assistant"><div className="assistant-message-avatar">✧</div><div className="assistant-bubble"><div className="assistant-message-author">ИИ-помощник</div><div className="assistant-typing"><span /><span /><span /> Формирую ответ…</div></div></div>}
-              <div ref={messagesEndRef} />
+              </aside>
+
+              <div className="assistant-chat-area">
+                <div className="assistant-intro">
+                  <strong>{ROLE_HINTS[currentUser?.role_id] || 'Помогаю с вопросами по работе Service Desk.'}</strong>
+                  <span>Не отправляйте в чат пароли, коды подтверждения и другие секретные данные.</span>
+                </div>
+
+                <div className="assistant-messages" aria-live="polite">
+                  {messages.map((message, index) => (
+                    <div className={'assistant-message-row ' + (message.role === 'user' ? 'is-user' : 'is-assistant')} key={index}>
+                      {message.role === 'assistant' && <div className="assistant-message-avatar">✧</div>}
+                      <div className="assistant-bubble">
+                        <div className="assistant-message-author">{message.role === 'user' ? 'Вы' : 'ИИ-помощник'}</div>
+                        <div className="assistant-message-text">{message.role === 'assistant' ? renderAssistantMarkdown(message.content) : message.content}</div>
+                      </div>
+                    </div>
+                  ))}
+                  {sending && <div className="assistant-message-row is-assistant"><div className="assistant-message-avatar">✧</div><div className="assistant-bubble"><div className="assistant-message-author">ИИ-помощник</div><div className="assistant-typing"><span /><span /><span /> Формирую ответ…</div></div></div>}
+                  <div ref={messagesEndRef} />
+                </div>
+
+                {error && <div className="notice notice-error assistant-error" role="alert">{error}</div>}
+
+                <form className="assistant-composer" onSubmit={handleSubmit}>
+                  <textarea
+                    value={draft}
+                    onChange={(event) => setDraft(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' && !event.shiftKey) {
+                        event.preventDefault();
+                        handleSubmit(event);
+                      }
+                    }}
+                    placeholder="Напишите сообщение… (Enter — отправить, Shift + Enter — новая строка)"
+                    rows={2}
+                    maxLength={4000}
+                    disabled={sending}
+                    aria-label="Сообщение ИИ-помощнику"
+                  />
+                  <div className="assistant-composer-footer"><span>{draft.length}/4000</span><button className="btn btn-primary" type="submit" disabled={!draft.trim() || sending}>{sending ? 'Отправка…' : 'Отправить　→'}</button></div>
+                </form>
+              </div>
             </div>
-
-            {error && <div className="notice notice-error assistant-error" role="alert">{error}</div>}
-
-            <form className="assistant-composer" onSubmit={handleSubmit}>
-              <textarea
-                value={draft}
-                onChange={(event) => setDraft(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' && !event.shiftKey) {
-                    event.preventDefault();
-                    handleSubmit(event);
-                  }
-                }}
-                placeholder="Напишите сообщение… (Enter — отправить, Shift + Enter — новая строка)"
-                rows={2}
-                maxLength={4000}
-                disabled={sending}
-                aria-label="Сообщение ИИ-помощнику"
-              />
-              <div className="assistant-composer-footer"><span>{draft.length}/4000</span><button className="btn btn-primary" type="submit" disabled={!draft.trim() || sending}>{sending ? 'Отправка…' : 'Отправить　→'}</button></div>
-            </form>
           </section>
         </div>
       </main>
